@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instant Quiz Platform</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --accent: #16a34a;
+      --accent-hover: #15803d;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 15px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 650px;
+      background: var(--card);
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+      box-sizing: border-box;
+    }
+    h1, h2 { text-align: center; color: var(--primary); margin-top: 0; }
+    .hidden { display: none !important; }
+    input, button, select, textarea {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0 16px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      box-sizing: border-box;
+      font-size: 15px;
+    }
+    button {
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background-color: var(--primary-hover); }
+    .btn-secondary {
+      background-color: #64748b;
+    }
+    .btn-secondary:hover { background-color: #475569; }
+    .option-btn {
+      background-color: #f1f5f9;
+      color: var(--text);
+      text-align: left;
+      border: 1px solid #cbd5e1;
+    }
+    .option-btn:hover { background-color: #e2e8f0; }
+    .timer-bar {
+      font-size: 18px;
+      font-weight: bold;
+      color: #dc2626;
+      text-align: right;
+    }
+    textarea {
+      height: 90px;
+      font-family: monospace;
+      font-size: 13px;
+    }
+    .q-card {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+    }
+    .output-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 20px;
+    }
+    .flex-btn {
+      display: flex;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- TEACHER CREATION MODE -->
+  <div id="teacher-view">
+    <h1>Quiz Creator for Teachers</h1>
+    <p style="text-align: center; color: #64748b;">Create time-based MCQ quizzes and embed them anywhere without student logins.</p>
+    
+    <label><strong>Quiz Title</strong></label>
+    <input type="text" id="quiz-title" placeholder="e.g., Chapter 1 Science Quiz">
+
+    <label><strong>Time per Question (seconds)</strong></label>
+    <input type="number" id="quiz-timer" value="15" min="5" max="120">
+
+    <div id="questions-container"></div>
+
+    <button onclick="addQuestionField()" class="btn-secondary">+ Add Another Question</button>
+    <button onclick="generateQuizLink()" style="background-color: var(--accent);">Generate Share & Embed Code</button>
+
+    <div id="output-section" class="output-box hidden">
+      <h3 style="margin-top:0; color: var(--accent);">Quiz Ready!</h3>
+      
+      <label><strong>Direct Link (Social Media / WhatsApp / Classroom):</strong></label>
+      <input type="text" id="share-link" readonly>
+      <button onclick="copyToClipboard('share-link')">Copy Direct Link</button>
+
+      <label style="margin-top: 15px; display:block;"><strong>Embed Code (Google Sites / WordPress / Website):</strong></label>
+      <textarea id="embed-code" readonly></textarea>
+      <button onclick="copyToClipboard('embed-code')">Copy Embed Code</button>
+    </div>
+  </div>
+
+  <!-- STUDENT ATTEMPT MODE -->
+  <div id="student-view" class="hidden">
+    <h2 id="display-quiz-title">Quiz Title</h2>
+
+    <!-- Step 1: Enter Nickname -->
+    <div id="nickname-screen">
+      <label><strong>Enter Your Nickname to Start:</strong></label>
+      <input type="text" id="student-name" placeholder="Enter your name or Roll No.">
+      <button onclick="startQuiz()">Start Quiz</button>
+    </div>
+
+    <!-- Step 2: Question Display -->
+    <div id="quiz-screen" class="hidden">
+      <div class="timer-bar">Time Left: <span id="time-left">0</span>s</div>
+      <h3 id="question-text">Question goes here</h3>
+      <div id="options-container"></div>
+    </div>
+
+    <!-- Step 3: Result Display -->
+    <div id="result-screen" class="hidden">
+      <h2>Quiz Completed!</h2>
+      <p id="score-text" style="font-size: 22px; text-align: center; font-weight: bold; color: var(--primary);"></p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let quizData = { title: "", timer: 15, questions: [] };
+  let currentQIndex = 0;
+  let score = 0;
+  let timerInterval = null;
+  let timeRemaining = 0;
+
+  // Initialize view based on URL hash
+  window.onload = function() {
+    const hash = window.location.hash.substring(1);
+    if (hash) {
+      try {
+        quizData = JSON.parse(decodeURIComponent(escape(atob(hash))));
+        showStudentView();
+      } catch (e) {
+        alert("Invalid or corrupted quiz link.");
+      }
+    } else {
+      addQuestionField(); // Add default empty question for teacher
+    }
+  };
+
+  // --- TEACHER FUNCTIONS ---
+  let qCounter = 0;
+  function addQuestionField() {
+    qCounter++;
+    const container = document.getElementById('questions-container');
+    const div = document.createElement('div');
+    div.className = 'q-card';
+    div.id = `q-${qCounter}`;
+    div.innerHTML = `
+      <h4 style="margin-top:0;">Question ${container.children.length + 1}</h4>
+      <input type="text" class="q-input" placeholder="Type question here...">
+      <input type="text" class="opt-0" placeholder="Option A">
+      <input type="text" class="opt-1" placeholder="Option B">
+      <input type="text" class="opt-2" placeholder="Option C">
+      <input type="text" class="opt-3" placeholder="Option D">
+      <label><strong>Correct Option:</strong></label>
+      <select class="correct-opt">
+        <option value="0">Option A</option>
+        <option value="1">Option B</option>
+        <option value="2">Option C</option>
+        <option value="3">Option D</option>
+      </select>
+    `;
+    container.appendChild(div);
+  }
+
+  function generateQuizLink() {
+    const title = document.getElementById('quiz-title').value || "Untitled Quiz";
+    const timer = parseInt(document.getElementById('quiz-timer').value) || 15;
+    const qCards = document.querySelectorAll('.q-card');
+    
+    let questions = [];
+    qCards.forEach(card => {
+      const qText = card.querySelector('.q-input').value;
+      const opts = [
+        card.querySelector('.opt-0').value,
+        card.querySelector('.opt-1').value,
+        card.querySelector('.opt-2').value,
+        card.querySelector('.opt-3').value
+      ];
+      const correct = parseInt(card.querySelector('.correct-opt').value);
+      if (qText.trim() !== '' && opts[0].trim() !== '' && opts[1].trim() !== '') {
+        questions.push({ q: qText, opts: opts, correct: correct });
+      }
+    });
+
+    if (questions.length === 0) {
+      alert("Please enter at least one complete question with minimum 2 options!");
+      return;
+    }
+
+    const payload = { title, timer, questions };
+    const encodedData = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    const fullUrl = window.location.origin + window.location.pathname + "#" + encodedData;
+
+    // Enhanced IFrame tag specifically crafted to pass CMS security filters
+    const embedIframe = `<iframe src="${fullUrl}" width="100%" height="600px" frameborder="0" style="border:0; width:100%; min-height:550px;" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allowfullscreen></iframe>`;
+
+    document.getElementById('share-link').value = fullUrl;
+    document.getElementById('embed-code').value = embedIframe;
+    document.getElementById('output-section').classList.remove('hidden');
+    document.getElementById('output-section').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function copyToClipboard(elementId) {
+    const input = document.getElementById(elementId);
+    input.select();
+    input.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(input.value);
+    alert("Copied to clipboard!");
+  }
+
+  // --- STUDENT FUNCTIONS ---
+  function showStudentView() {
+    document.getElementById('teacher-view').classList.add('hidden');
+    document.getElementById('student-view').classList.remove('hidden');
+    document.getElementById('display-quiz-title').innerText = quizData.title;
+  }
+
+  function startQuiz() {
+    const name = document.getElementById('student-name').value.trim();
+    if (!name) {
+      alert("Please enter a nickname to start.");
+      return;
+    }
+    document.getElementById('nickname-screen').classList.add('hidden');
+    document.getElementById('quiz-screen').classList.remove('hidden');
+    loadQuestion(0);
+  }
+
+  function loadQuestion(index) {
+    if (index >= quizData.questions.length) {
+      endQuiz();
+      return;
+    }
+
+    currentQIndex = index;
+    const currentQ = quizData.questions[index];
+    document.getElementById('question-text').innerText = `${index + 1}. ${currentQ.q}`;
+
+    const optsContainer = document.getElementById('options-container');
+    optsContainer.innerHTML = '';
+    currentQ.opts.forEach((optText, i) => {
+      if (optText.trim() !== '') {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.innerText = optText;
+        btn.onclick = () => selectAnswer(i);
+        optsContainer.appendChild(btn);
+      }
+    });
+
+    startTimer();
+  }
+
+  function startTimer() {
+    clearInterval(timerInterval);
+    timeRemaining = quizData.timer;
+    document.getElementById('time-left').innerText = timeRemaining;
+
+    timerInterval = setInterval(() => {
+      timeRemaining--;
+      document.getElementById('time-left').innerText = timeRemaining;
+      if (timeRemaining <= 0) {
+        clearInterval(timerInterval);
+        selectAnswer(-1); // Time out counts as incorrect
+      }
+    }, 1000);
+  }
+
+  function selectAnswer(selectedIndex) {
+    clearInterval(timerInterval);
+    if (selectedIndex === quizData.questions[currentQIndex].correct) {
+      score++;
+    }
+    loadQuestion(currentQIndex + 1);
+  }
+
+  function endQuiz() {
+    document.getElementById('quiz-screen').classList.add('hidden');
+    document.getElementById('result-screen').classList.remove('hidden');
+    const name = document.getElementById('student-name').value;
+    document.getElementById('score-text').innerText = `${name}, your score: ${score} / ${quizData.questions.length}`;
+  }
+</script>
+
+</body>
+</html>
