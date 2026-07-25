@@ -88,10 +88,6 @@
       border-radius: 8px;
       margin-top: 20px;
     }
-    .flex-btn {
-      display: flex;
-      gap: 10px;
-    }
   </style>
 </head>
 <body>
@@ -161,12 +157,26 @@
   let timerInterval = null;
   let timeRemaining = 0;
 
+  // Helper functions for safe Base64 URL encoding/decoding with Unicode support
+  function encodeBase64Unicode(str) {
+    const bytes = new TextEncoder().encode(str);
+    let binString = "";
+    bytes.forEach(b => binString += String.fromCharCode(b));
+    return btoa(binString);
+  }
+
+  function decodeBase64Unicode(base64) {
+    const binString = atob(base64);
+    const bytes = Uint8Array.from(binString, c => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
   // Initialize view based on URL hash
   window.onload = function() {
     const hash = window.location.hash.substring(1);
     if (hash) {
       try {
-        quizData = JSON.parse(decodeURIComponent(escape(atob(hash))));
+        quizData = JSON.parse(decodeBase64Unicode(hash));
         showStudentView();
       } catch (e) {
         alert("Invalid or corrupted quiz link.");
@@ -228,10 +238,9 @@
     }
 
     const payload = { title, timer, questions };
-    const encodedData = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    const encodedData = encodeBase64Unicode(JSON.stringify(payload));
     const fullUrl = window.location.origin + window.location.pathname + "#" + encodedData;
 
-    // Enhanced IFrame tag specifically crafted to pass CMS security filters
     const embedIframe = `<iframe src="${fullUrl}" width="100%" height="600px" frameborder="0" style="border:0; width:100%; min-height:550px;" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allowfullscreen></iframe>`;
 
     document.getElementById('share-link').value = fullUrl;
@@ -301,7 +310,7 @@
       document.getElementById('time-left').innerText = timeRemaining;
       if (timeRemaining <= 0) {
         clearInterval(timerInterval);
-        selectAnswer(-1); // Time out counts as incorrect
+        selectAnswer(-1);
       }
     }, 1000);
   }
