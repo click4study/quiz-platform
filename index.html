@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Instant Quiz Platform</title>
   <style>
     :root {
@@ -13,6 +13,9 @@
       --text: #0f172a;
       --accent: #16a34a;
       --accent-hover: #15803d;
+    }
+    * {
+      touch-action: manipulation; /* Prevents double-tap zooming on touchscreens */
     }
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -41,7 +44,7 @@
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       box-sizing: border-box;
-      font-size: 15px;
+      font-size: 16px; /* 16px minimum prevents mobile/touchscreen auto-zoom */
     }
     button {
       background-color: var(--primary);
@@ -72,7 +75,7 @@
     textarea {
       height: 90px;
       font-family: monospace;
-      font-size: 13px;
+      font-size: 16px;
     }
     .q-card {
       border: 1px solid #e2e8f0;
@@ -107,19 +110,19 @@
 
     <div id="questions-container"></div>
 
-    <button onclick="addQuestionField()" class="btn-secondary">+ Add Another Question</button>
-    <button onclick="generateQuizLink()" style="background-color: var(--accent);">Generate Share & Embed Code</button>
+    <button type="button" onclick="addQuestionField()" class="btn-secondary">+ Add Another Question</button>
+    <button type="button" onclick="generateQuizLink()" style="background-color: var(--accent);">Generate Share & Embed Code</button>
 
     <div id="output-section" class="output-box hidden">
       <h3 style="margin-top:0; color: var(--accent);">Quiz Ready!</h3>
       
       <label><strong>Direct Link (Social Media / WhatsApp / Classroom):</strong></label>
       <input type="text" id="share-link" readonly>
-      <button onclick="copyToClipboard('share-link')">Copy Direct Link</button>
+      <button type="button" onclick="copyToClipboard('share-link')">Copy Direct Link</button>
 
       <label style="margin-top: 15px; display:block;"><strong>Embed Code (Google Sites / WordPress / Website):</strong></label>
       <textarea id="embed-code" readonly></textarea>
-      <button onclick="copyToClipboard('embed-code')">Copy Embed Code</button>
+      <button type="button" onclick="copyToClipboard('embed-code')">Copy Embed Code</button>
     </div>
   </div>
 
@@ -131,7 +134,7 @@
     <div id="nickname-screen">
       <label><strong>Enter Your Nickname to Start:</strong></label>
       <input type="text" id="student-name" placeholder="Enter your name or Roll No.">
-      <button onclick="startQuiz()">Start Quiz</button>
+      <button type="button" onclick="startQuiz()">Start Quiz</button>
     </div>
 
     <!-- Step 2: Question Display -->
@@ -157,7 +160,7 @@
   let timerInterval = null;
   let timeRemaining = 0;
 
-  // Helper functions for safe Base64 URL encoding/decoding with Unicode support
+  // Safe Base64 URL encoding/decoding with Unicode support
   function encodeBase64Unicode(str) {
     const bytes = new TextEncoder().encode(str);
     let binString = "";
@@ -182,11 +185,11 @@
         alert("Invalid or corrupted quiz link.");
       }
     } else {
-      addQuestionField(); // Add default empty question for teacher
+      addQuestionField();
     }
   };
 
-  // --- TEACHER FUNCTIONS ---
+  // TEACHER FUNCTIONS
   let qCounter = 0;
   function addQuestionField() {
     qCounter++;
@@ -257,7 +260,7 @@
     alert("Copied to clipboard!");
   }
 
-  // --- STUDENT FUNCTIONS ---
+  // STUDENT FUNCTIONS
   function showStudentView() {
     document.getElementById('teacher-view').classList.add('hidden');
     document.getElementById('student-view').classList.remove('hidden');
@@ -290,6 +293,7 @@
     currentQ.opts.forEach((optText, i) => {
       if (optText.trim() !== '') {
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.className = 'option-btn';
         btn.innerText = optText;
         btn.onclick = () => selectAnswer(i);
